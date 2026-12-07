@@ -312,6 +312,30 @@ config APP_BMC_UUID
 	select UUID_V5
 	select HWINFO
 
+DT_CHOSEN_WALLABMC_VPD_TLVINFO := wallabmc,vpd-tlvinfo
+
+config APP_VPD_EEPROM
+	bool "Board identity from the board EEPROM"
+	default y
+	depends on $(dt_chosen_enabled,$(DT_CHOSEN_WALLABMC_VPD_TLVINFO))
+	select EEPROM
+	select NVMEM
+	help
+	  Read the serial number and the product name from the board EEPROM,
+	  through the ONIE TlvInfo NVMEM provider that the
+	  wallabmc,vpd-tlvinfo chosen node refers to. The Ethernet driver
+	  takes its MAC address from a cell of the same provider.
+
+# The Ethernet driver reads its MAC address when it starts, at priority 60,
+# so the EEPROM and then the provider have to start before it.
+config EEPROM_AT2X_INIT_PRIORITY
+	int
+	default 52 if APP_VPD_EEPROM
+
+config NVMEM_PROVIDER_ONIE_TLVINFO_INIT_PRIORITY
+	int
+	default 55 if APP_VPD_EEPROM
+
 config APP_SENSORS
 	bool "BMC Sensors (temperature)"
 	select SENSOR

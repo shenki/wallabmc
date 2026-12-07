@@ -63,6 +63,10 @@ target_sources(app PRIVATE
 	src/time.c
 )
 
+target_sources_ifdef(CONFIG_APP_VPD_EEPROM app PRIVATE
+	src/vpd_eeprom.c
+)
+
 target_sources_ifdef(CONFIG_RTC app PRIVATE
 	src/rtc.c
 )
