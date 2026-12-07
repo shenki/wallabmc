@@ -1,0 +1,11 @@
+# SPDX-FileCopyrightText: © 2026 Tenstorrent USA, Inc.
+# SPDX-License-Identifier: Apache-2.0
+
+# WallaBMC is the west manifest repository, so Zephyr loads this for every
+# image of a build, MCUboot included. It adds the code in
+# modules/zephyr-pending, which is on its way into Zephyr.
+build:
+  cmake: modules/zephyr-pending
+  kconfig: modules/zephyr-pending/Kconfig
+  settings:
+    dts_root: modules/zephyr-pending
