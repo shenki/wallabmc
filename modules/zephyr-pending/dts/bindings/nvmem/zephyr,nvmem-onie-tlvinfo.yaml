@@ -1,0 +1,80 @@
+# SPDX-FileCopyrightText: © 2026 Tenstorrent USA, Inc.
+# SPDX-License-Identifier: Apache-2.0
+
+description: |
+  NVMEM cells for a board EEPROM in ONIE TlvInfo format.
+
+  A TlvInfo structure holds the identity of a board as a list of entries:
+  serial number, MAC addresses and so on. An entry has no fixed place in the
+  EEPROM, so its place cannot be given in the devicetree. This device reads
+  and checks the structure, and gives out each entry as an NVMEM cell.
+
+  To the NVMEM subsystem the device is an EEPROM. Its offsets are not places
+  in the real EEPROM: an offset names an entry and a byte of its value.
+
+  The address of a cell, in the child nvmem-layout node, comes from the type
+  code of the entry. Use the macros of zephyr/dt-bindings/nvmem/onie-tlvinfo.h. The
+  size of a cell is the most a consumer can read from it. A value shorter
+  than the cell is followed by zeroes, and a longer one is cut short. A cell
+  is at most 256 bytes.
+
+  A MAC address cell also says how far above the base MAC address it is,
+  with ONIE_TLVINFO_CELL_MAC(index). Reading it fails if the structure does
+  not count that many addresses.
+
+  Reading a cell gives -ENODATA if there is no valid structure, or the
+  structure does not have the entry. Ethernet drivers treat that as no
+  address given, and fall back to their default.
+
+  The cells are read-only.
+
+compatible: "zephyr,nvmem-onie-tlvinfo"
+
+include: base.yaml
+
+properties:
+  eeprom:
+    type: phandle
+    required: true
+    description: The EEPROM that holds the structure.
+
+  offsets:
+    type: array
+    default: [0]
+    description: |
+      Where in the EEPROM to look for the structure, in order. The first
+      valid one is used. More than one offset allows for a backup copy.
+      ONIE puts the structure at offset 0, which is the default.
+
+examples:
+  - |
+    #include <zephyr/dt-bindings/nvmem/onie-tlvinfo.h>
+
+    board_id: board-id {
+        compatible = "zephyr,nvmem-onie-tlvinfo";
+        eeprom = <&eeprom0>;
+
+        nvmem-layout {
+            compatible = "fixed-layout";
+            #address-cells = <1>;
+            #size-cells = <1>;
+
+            /* The base MAC address plus 2 */
+            eth_mac: mac-address@22400 {
+                reg = <ONIE_TLVINFO_CELL_MAC(2) 6>;
+                read-only;
+                #nvmem-cell-cells = <0>;
+            };
+
+            serial_number: serial-number@2300 {
+                reg = <ONIE_TLVINFO_CELL_SERIAL_NUMBER 32>;
+                read-only;
+                #nvmem-cell-cells = <0>;
+            };
+        };
+    };
+
+    &eth0 {
+        nvmem-cells = <&eth_mac>;
+        nvmem-cell-names = "mac-address";
+    };

@@ -1,7 +1,36 @@
 # SPDX-FileCopyrightText: © 2026 Tenstorrent USA, Inc.
 # SPDX-License-Identifier: Apache-2.0
 
-# From lib/utils/Kconfig of the Zephyr branch, see README.md.
+# NVMEM_PROVIDER_ONIE_TLVINFO is from drivers/nvmem_provider/Kconfig of the
+# Zephyr branch, changed to need the EEPROM support of NVMEM. ONIE_TLVINFO is
+# from lib/utils/Kconfig. See README.md.
+
+config NVMEM_PROVIDER_ONIE_TLVINFO
+	bool "ONIE TlvInfo board EEPROM NVMEM cells"
+	default y
+	depends on DT_HAS_ZEPHYR_NVMEM_ONIE_TLVINFO_ENABLED
+	depends on NVMEM_EEPROM
+	select ONIE_TLVINFO
+	help
+	  Expose the entries of an ONIE TlvInfo structure in an EEPROM, such
+	  as a serial number and MAC addresses, as NVMEM cells.
+
+if NVMEM_PROVIDER_ONIE_TLVINFO
+
+config NVMEM_PROVIDER_ONIE_TLVINFO_INIT_PRIORITY
+	int "ONIE TlvInfo NVMEM device init priority"
+	default 85
+	help
+	  The device reads the EEPROM when it starts, so this must be
+	  higher than the priority of the EEPROM, and lower than that of
+	  any driver that reads a cell when it starts, such as an Ethernet
+	  driver that takes its MAC address from one.
+
+module = NVMEM_PROVIDER_ONIE_TLVINFO
+module-str = nvmem_onie_tlvinfo
+source "subsys/logging/Kconfig.template.log_config"
+
+endif # NVMEM_PROVIDER_ONIE_TLVINFO
 
 config ONIE_TLVINFO
 	bool "ONIE TlvInfo decoder"
