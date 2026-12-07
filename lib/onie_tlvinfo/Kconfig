@@ -1,0 +1,10 @@
+# SPDX-FileCopyrightText: © 2026 Tenstorrent USA, Inc.
+# SPDX-License-Identifier: Apache-2.0
+
+config ONIE_TLVINFO
+	bool "ONIE TlvInfo decoder"
+	select CRC
+	help
+	  Decode the ONIE TlvInfo format, which board EEPROMs use to hold a
+	  serial number, MAC addresses and other identity data. The decoder
+	  works on a buffer and does no I/O.
