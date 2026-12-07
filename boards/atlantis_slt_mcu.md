@@ -21,6 +21,11 @@ boot ROM and HILT console at 9600 baud (set ``current-speed`` on
 ``usart2`` to 115200 once the OTP option is fused): TCP port 23 and the
 RCPU Console. The TCP ports are raw; use ``nc``, not ``telnet``.
 
+### Board EEPROM
+
+The serial number and the MAC address of the BMC come from the M24M01
+EEPROM, see [Board EEPROM](../docs/board-eeprom.md).
+
 ### Building
 ```
 cd wallabmc
