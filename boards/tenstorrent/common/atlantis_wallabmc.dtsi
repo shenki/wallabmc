@@ -9,6 +9,8 @@
 / {
 	chosen {
 		zephyr,code-partition = &slot0_partition;
+		/* Serial number and MAC addresses, in ONIE TlvInfo format */
+		wallabmc,vpd-eeprom = &eeprom0;
 	};
 
 	/*
