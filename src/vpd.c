@@ -35,11 +35,37 @@ static int cmd_vpd_show(const struct shell *sh, size_t argc, char **argv)
 	shell_print(sh, "BMC version: %s", PROJECT_GIT_SHA);
 	shell_print(sh, "BMC Zephyr version: %s", BANNER_VERSION);
 	shell_print(sh, "BMC board target: %s", CONFIG_BOARD_TARGET);
+#ifdef CONFIG_APP_VPD_EEPROM
+	vpd_eeprom_show(sh);
+#endif
 	return 0;
 }
 
+#ifdef CONFIG_APP_VPD_EEPROM
+static int cmd_vpd_read(const struct shell *sh, size_t argc, char **argv)
+{
+	int ret;
+
+	ARG_UNUSED(argc);
+	ARG_UNUSED(argv);
+
+	ret = vpd_eeprom_read();
+	if (ret < 0) {
+		shell_error(sh, "No valid data in the board EEPROM (err=%d)", ret);
+		return ret;
+	}
+
+	vpd_eeprom_show(sh);
+	shell_print(sh, "The MAC address is applied at the next boot.");
+	return 0;
+}
+#endif
+
 SHELL_STATIC_SUBCMD_SET_CREATE(sub_vpd_cmds,
 	SHELL_CMD(show, NULL, "Show VPD.", cmd_vpd_show),
+#ifdef CONFIG_APP_VPD_EEPROM
+	SHELL_CMD(read, NULL, "Read the board EEPROM again.", cmd_vpd_read),
+#endif
 	SHELL_SUBCMD_SET_END
 );
 
@@ -60,6 +86,13 @@ int get_bmc_uuid_string(const char **str)
 
 int vpd_init(void)
 {
+#ifdef CONFIG_APP_VPD_EEPROM
+	/* A board with a blank EEPROM still has to boot, to be programmed */
+	if (vpd_eeprom_read() < 0) {
+		LOG_WRN("No board identity: the board EEPROM has no valid data");
+	}
+#endif
+
 #ifdef CONFIG_APP_BMC_UUID
 	struct uuid uuid_v5_ns;
 	struct uuid bmc_uuid;

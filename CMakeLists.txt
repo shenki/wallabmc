@@ -7,6 +7,8 @@ cmake_minimum_required(VERSION 3.20.0)
 find_package(Zephyr REQUIRED HINTS $ENV{ZEPHYR_BASE})
 project(wallabmc)
 
+add_subdirectory_ifdef(CONFIG_ONIE_TLVINFO lib/onie_tlvinfo)
+
 # Some boards do not work with mcuboot/sysbuild - QEMU has not been ported.
 # Some do not work without it - STM32 based (Nucleo, P550) have constrained
 # internal flash layouts that do not fit everything when wallabmc is loaded
@@ -62,6 +64,11 @@ target_sources(app PRIVATE
 	src/vpd.c
 	src/time.c
 )
+
+if(CONFIG_APP_VPD_EEPROM)
+  target_sources(app PRIVATE src/vpd_eeprom.c)
+  target_link_libraries(app PRIVATE onie_tlvinfo)
+endif()
 
 target_sources_ifdef(CONFIG_RTC app PRIVATE
 	src/rtc.c

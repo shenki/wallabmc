@@ -3,6 +3,8 @@
 
 mainmenu "WallaBMC"
 
+rsource "lib/onie_tlvinfo/Kconfig"
+
 # The DT_COMPAT_* names and DT_HAS_*_ENABLED symbols of the devicetree's
 # compatibles. Kconfig.zephyr reads this file as well, at the end of this
 # one, but the limits below count devicetree nodes with
@@ -311,6 +313,42 @@ config APP_BMC_UUID
 	select UUID
 	select UUID_V5
 	select HWINFO
+
+DT_CHOSEN_WALLABMC_VPD_EEPROM := wallabmc,vpd-eeprom
+
+config APP_VPD_EEPROM
+	bool "Board identity from the board EEPROM"
+	default y
+	depends on $(dt_chosen_enabled,$(DT_CHOSEN_WALLABMC_VPD_EEPROM))
+	select EEPROM
+	select ONIE_TLVINFO
+	select NET_MGMT
+	select NET_L2_ETHERNET_MGMT if NET_L2_ETHERNET
+	help
+	  Read the serial number, the product name and the MAC address of
+	  the BMC from the EEPROM that the wallabmc,vpd-eeprom chosen node
+	  refers to. The EEPROM holds an ONIE TlvInfo structure at offset 0.
+
+if APP_VPD_EEPROM
+
+config APP_VPD_EEPROM_BACKUP_OFFSET
+	hex "Offset of the backup copy in the board EEPROM"
+	default 0x800
+	help
+	  Where a second copy of the TlvInfo structure is kept. It is used
+	  when the copy at offset 0 is not valid. 0 means there is no backup
+	  copy.
+
+config APP_VPD_EEPROM_BMC_MAC_INDEX
+	int "Which MAC address of the board EEPROM the BMC uses"
+	default 2
+	help
+	  The board EEPROM holds a base MAC address and a count. This is the
+	  number added to the base address to get the address of the BMC.
+	  If the count is not greater than this, the BMC keeps the address
+	  its Ethernet driver chose.
+
+endif # APP_VPD_EEPROM
 
 config APP_SENSORS
 	bool "BMC Sensors (temperature)"
