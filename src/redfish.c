@@ -1884,7 +1884,30 @@ REDFISH_HANDLER(systems_collection, "/redfish/v1/Systems",
 		systems_collection_get_handler, NULL, NULL);
 
 /*** /redfish/v1/Systems/system ***/
-static char serial_number[] = "12345";
+/*
+ * Board identity comes from the board EEPROM where there is one, and
+ * otherwise from the build.
+ */
+static const char *system_serial_number(void)
+{
+	const char *str = vpd_serial_number();
+
+	return str ? str : "12345";
+}
+
+static const char *system_product_name(void)
+{
+	const char *str = vpd_product_name();
+
+	return str ? str : CONFIG_REDFISH_SYSTEM_PRODUCT_NAME;
+}
+
+static const char *system_manufacturer(void)
+{
+	const char *str = vpd_vendor();
+
+	return str ? str : CONFIG_REDFISH_SYSTEM_MANUFACTURER;
+}
 
 /*
  * PowerState is encoded through JSON_TOK_ENCODED_OBJ so it can be null:
@@ -2059,11 +2082,11 @@ static int system_get_handler(struct http_resource_user_data *user_data)
 		.odata_type = "#ComputerSystem.v1_22_0.ComputerSystem",
 		.id = "system",
 		.uuid = "38947555-7742-3448-3784-823347823834",
-		.name = CONFIG_REDFISH_SYSTEM_PRODUCT_NAME,
+		.name = system_product_name(),
 		.system_type = "Physical",
-		.manufacturer = CONFIG_REDFISH_SYSTEM_MANUFACTURER,
+		.manufacturer = system_manufacturer(),
 		.model = CONFIG_REDFISH_SYSTEM_MODEL,
-		.serial_number = serial_number,
+		.serial_number = system_serial_number(),
 		.processor_summary = {
 			.odata_type = "#ProcessorSummary.v1_4_0.ProcessorSummary",
 			.count = CONFIG_REDFISH_SYSTEM_PROCESSOR_COUNT,
@@ -2274,9 +2297,9 @@ static int chassis_get_handler(struct http_resource_user_data *user_data)
 		.id = "1",
 		.name = "Chassis",
 		.chassis_type = "StandAlone",
-		.manufacturer = CONFIG_REDFISH_SYSTEM_MANUFACTURER,
+		.manufacturer = system_manufacturer(),
 		.model = CONFIG_REDFISH_SYSTEM_MODEL,
-		.serial_number = serial_number,
+		.serial_number = system_serial_number(),
 		.power_state = power_state_json(),
 		.sensors = {
 			.odata_id = "/redfish/v1/Chassis/1/Sensors"
