@@ -1,0 +1,18 @@
+# SPDX-FileCopyrightText: © 2026 Tenstorrent USA, Inc.
+# SPDX-License-Identifier: Apache-2.0
+
+# Atlantis SLT board. See atlantis-docs, docs/eeprom.md.
+#
+# Given for each board with --set or --csv: serial-number, mac-address,
+# manufacture-date, and optionally part-number, label-revision, manufacturer.
+
+product-name  = "Atlantis SLT"
+platform-name = "riscv64-tenstorrent-atlantis-slt-r0"
+vendor        = "Tenstorrent"
+num-macs      = 3
+
+[board-identity]
+board-id     = 1    # Atlantis SLT
+pcb-revision = 1
+bom-revision = 1
+variant      = 0    # 0: SoC in a socket, 1: SoC soldered down

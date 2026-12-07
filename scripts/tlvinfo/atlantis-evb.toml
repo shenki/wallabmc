@@ -1,0 +1,18 @@
+# SPDX-FileCopyrightText: © 2026 Tenstorrent USA, Inc.
+# SPDX-License-Identifier: Apache-2.0
+
+# Atlantis EVB board. See atlantis-docs, docs/eeprom.md.
+#
+# Given for each board with --set or --csv: serial-number, mac-address,
+# manufacture-date, and optionally part-number, label-revision, manufacturer.
+
+product-name  = "Atlantis EVB"
+platform-name = "riscv64-tenstorrent-atlantis-evb-r0"
+vendor        = "Tenstorrent"
+num-macs      = 3
+
+[board-identity]
+board-id     = 2    # Atlantis EVB
+pcb-revision = 1
+bom-revision = 1
+variant      = 0    # standard build
