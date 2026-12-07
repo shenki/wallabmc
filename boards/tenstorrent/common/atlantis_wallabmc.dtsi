@@ -1,5 +1,7 @@
 // WallaBMC configuration shared by the Atlantis SLT and EVB MCU boards
 
+#include <zephyr/dt-bindings/nvmem/onie-tlvinfo.h>
+
 /*
  * No-access MPU placeholder over the QSPI memory-mapped window. The QSPI
  * driver does not use it; deleting it frees an MPU region.
@@ -9,6 +11,29 @@
 / {
 	chosen {
 		zephyr,code-partition = &slot0_partition;
+		wallabmc,vpd-tlvinfo = &board_tlvinfo;
+	};
+
+	/*
+	 * Board identity, in ONIE TlvInfo format, with a backup copy. The
+	 * board has three MAC addresses: two for the SoC, then the BMC.
+	 */
+	board_tlvinfo: board-tlvinfo {
+		compatible = "zephyr,nvmem-onie-tlvinfo";
+		eeprom = <&eeprom0>;
+		offsets = <0 0x800>;
+
+		nvmem-layout {
+			compatible = "fixed-layout";
+			#address-cells = <1>;
+			#size-cells = <1>;
+
+			bmc_mac: mac-address@22400 {
+				reg = <ONIE_TLVINFO_CELL_MAC(2) 6>;
+				read-only;
+				#nvmem-cell-cells = <0>;
+			};
+		};
 	};
 
 	/*
@@ -244,4 +269,10 @@
 			reg = <0x00040000 DT_SIZE_K(768)>;
 		};
 	};
+};
+
+/* Without an address in the board EEPROM the driver makes one from the UID */
+&mac {
+	nvmem-cells = <&bmc_mac>;
+	nvmem-cell-names = "mac-address";
 };
