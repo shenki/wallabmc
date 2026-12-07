@@ -1,0 +1,10 @@
+# SPDX-FileCopyrightText: © 2026 Tenstorrent USA, Inc.
+# SPDX-License-Identifier: Apache-2.0
+
+common:
+  tags: onie_tlvinfo
+tests:
+  wallabmc.lib.onie_tlvinfo:
+    integration_platforms:
+      - native_sim/native/64
+      - qemu_cortex_m3
