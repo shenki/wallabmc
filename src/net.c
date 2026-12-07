@@ -19,6 +19,8 @@ LOG_MODULE_REGISTER(wallabmc_net, LOG_LEVEL_INF);
 #include <zephyr/net/net_core.h>
 #include <zephyr/net/net_context.h>
 #include <zephyr/net/net_mgmt.h>
+#include <zephyr/net/ethernet.h>
+#include <zephyr/net/ethernet_mgmt.h>
 #include <zephyr/net/dns_resolve.h>
 
 #include "net.h"
@@ -26,6 +28,7 @@ LOG_MODULE_REGISTER(wallabmc_net, LOG_LEVEL_INF);
 #include "config.h"
 #include "ntp.h"
 #include "wifi.h"
+#include "vpd.h"
 
 /* RFC 1123 label: letters, digits and '-', not starting or ending with '-' */
 static bool dns_label_valid(const char *s, size_t len)
@@ -179,10 +182,64 @@ int net_stop_dhcp4(void)
 	return 0;
 }
 
+/*
+ * Give the Ethernet interface the MAC address from the board EEPROM. With
+ * no address there, the interface keeps the one its driver chose.
+ */
+static void net_set_mac_from_vpd(void)
+{
+#if defined(CONFIG_APP_VPD_EEPROM) && defined(CONFIG_NET_L2_ETHERNET_MGMT)
+	struct net_if *iface = net_if_get_first_by_type(&NET_L2_GET_NAME(ETHERNET));
+	struct ethernet_req_params params = {0};
+	uint8_t *mac = params.mac_address.addr;
+	bool was_up;
+	int rc;
+
+	if (!iface) {
+		return;
+	}
+
+	rc = vpd_bmc_mac(mac);
+	if (rc) {
+		LOG_WRN("No MAC address in the board EEPROM (err=%d), keeping the default", rc);
+		return;
+	}
+
+	/* The address can only be changed while the interface is down */
+	was_up = net_if_is_admin_up(iface);
+	if (was_up) {
+		rc = net_if_down(iface);
+		if (rc) {
+			LOG_ERR("Cannot take the interface down to set its MAC address (err=%d)",
+				rc);
+			return;
+		}
+	}
+
+	rc = net_mgmt(NET_REQUEST_ETHERNET_SET_MAC_ADDRESS, iface, &params, sizeof(params));
+	if (rc) {
+		LOG_ERR("Cannot set the MAC address (err=%d), keeping the default", rc);
+	} else {
+		LOG_INF("MAC address %02x:%02x:%02x:%02x:%02x:%02x from the board EEPROM",
+			mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
+	}
+
+	if (was_up) {
+		rc = net_if_up(iface);
+		if (rc) {
+			LOG_ERR("Cannot bring the interface back up (err=%d)", rc);
+		}
+	}
+#endif
+}
+
 int net_init(void)
 {
 	int rc;
 	const char *hostname = config_bmc_hostname();
+
+	/* Before anything is sent: DHCP leases go by the MAC address */
+	net_set_mac_from_vpd();
 
 	rc = net_hostname_set(hostname, strlen(hostname));
 	if (rc)
