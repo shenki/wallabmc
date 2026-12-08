@@ -115,7 +115,8 @@ board specific documentation for details.
 On boards that use MCUboot, the bootloader checks a signature on the
 application before starting it, and before installing an online firmware
 update. [Firmware signing keys](docs/firmware-signing.md) describes how the
-images are signed, and how to keep a signing key from one build to the next.
+images are signed, how to keep a signing key from one build to the next, and
+how to sign with a key held in a YubiKey or the macOS Secure Enclave.
 
 ## Running
 
