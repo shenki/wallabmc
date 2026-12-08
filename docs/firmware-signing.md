@@ -97,10 +97,10 @@ given key`.
   directory, so their images suit only a board flashed in full from the same
   run.
 
-## A key in a YubiKey
+## A key in a YubiKey or the Secure Enclave
 
-A key made inside a YubiKey can't be read out of it. The YubiKey signs when
-asked, after a PIN and a touch.
+A key made inside a YubiKey or a Mac's Secure Enclave can't be read out of
+it. The device signs when asked, after a PIN, a touch or a fingerprint.
 
 `imgtool`, which the build signs with, only reads keys from files. So the
 build is given two things in place of the key file:
@@ -115,9 +115,9 @@ build is given two things in place of the key file:
 
 `WALLABMC_SIGN_CMD` is a shell command in which `{digest}` stands for the
 file holding the 32 byte digest and `{sig}` for the file the signature is to
-be written to. The YubiKey section below gives it.
+be written to. The sections below give it for each device.
 
-The build command is:
+The build command is the same for both:
 
     west build -p --sysbuild -b nucleo_f767zi -- -DSB_CONFIG_BOOT_SIGNATURE_KEY_FILE='"/Users/you/.config/wallabmc/signing-pub.pem"' -DIMGTOOL=$PWD/scripts/imgtool-keystore.py
 
@@ -135,8 +135,8 @@ by a space and with the full path of the script.
 
 ### Before relying on a device key
 
-There is one copy of the key. If the YubiKey is lost or broken, nothing can
-sign for the boards that trust it.
+There is one copy of the key. If the YubiKey is lost or broken, or the Mac
+is erased or replaced, nothing can sign for the boards that trust it.
 
 MCUboot can be given more than one public key, and then accepts an image
 signed with any of them. Make a second key, in another device or as a file
@@ -209,6 +209,33 @@ place of `--pin env:YK_PIN`, `pkcs11-tool` asks for the PIN itself:
 `ykman piv keys export 9c ~/.config/wallabmc/signing-pub.pem` writes the
 public key out again if the file is lost.
 
+### macOS Secure Enclave
+
+This needs a Mac with a Secure Enclave (Apple silicon, or an Intel Mac with
+a T2 chip), the Xcode command line tools for `swift`, and a version of macOS
+whose `sc_auth` has `create-ctk-identity`. It was tested on macOS 26.
+
+1. Make the key. `-t bio` has every signature ask for Touch ID. macOS may
+   ask for it now as well, and the command waits until it is given.
+
+       sc_auth create-ctk-identity -l wallabmc-signing -k p-256 -t bio -N "WallaBMC firmware signing"
+
+2. Write out its public key, with the helper script. It finds the key by the
+   label given with `-l`:
+
+       swift scripts/secure-enclave-sign.swift pubkey wallabmc-signing > ~/.config/wallabmc/signing-pub.pem
+
+3. Set the signing command, with the full path of the script, and build as
+   above:
+
+       export WALLABMC_SIGN_CMD="swift $PWD/scripts/secure-enclave-sign.swift sign wallabmc-signing {digest} {sig}"
+
+   The build stops with a Touch ID prompt from macOS.
+
+`sc_auth list-ctk-identities` lists the keys, with the hash that
+`sc_auth delete-ctk-identity -h <hash>` takes to remove one. The key belongs
+to this Mac and this user account, and can't be moved to another.
+
 ### Other keystores
 
 Anything that can sign a SHA-256 digest with a P-256 key can be used: write
@@ -216,3 +243,39 @@ a `WALLABMC_SIGN_CMD` for it. The command must sign the digest as it is,
 without hashing it again, and write either a DER encoded signature or the 64
 bytes of r and s. For a PKCS#11 module that is `pkcs11-tool --sign
 --mechanism ECDSA`, as for the YubiKey.
+
+## Signing an image by hand
+
+The steps `imgtool-keystore.py` takes can be run one at a time, to sign an
+image somewhere other than where it was built, or to sign a build again with
+another key.
+
+`imgtool sign` has to be given the options the build gave it, which differ
+from board to board. They are in the build directory:
+
+    grep -o 'imgtool.py sign [^&]*' build/wallabmc/build.ninja
+
+For `nucleo_f767zi` they are `--version 0.0.0+0 --header-size 0x400
+--slot-size 786432 --overwrite-only --align 1`, used below. The `--key`
+option is left out.
+
+1. Write out the digest to sign:
+
+       python3 ../bootloader/mcuboot/scripts/imgtool.py sign --version 0.0.0+0 --header-size 0x400 --slot-size 786432 --overwrite-only --align 1 --vector-to-sign digest build/wallabmc/zephyr/zephyr.bin image.digest
+
+2. Sign `image.digest` with the device, to a DER encoded signature, and
+   encode that as base64. With the Secure Enclave key above:
+
+       swift scripts/secure-enclave-sign.swift sign wallabmc-signing image.digest image.sig
+       base64 -i image.sig -o image.sig.b64
+
+3. Build the signed image with that signature and the public key:
+
+       python3 ../bootloader/mcuboot/scripts/imgtool.py sign --version 0.0.0+0 --header-size 0x400 --slot-size 786432 --overwrite-only --align 1 --fix-sig image.sig.b64 --fix-sig-pubkey ~/.config/wallabmc/signing-pub.pem build/wallabmc/zephyr/zephyr.bin zephyr.signed.bin
+
+`imgtool` doesn't check the signature in step 3. Check the result with
+`imgtool.py verify`, as [above](#checking-which-key-was-used).
+
+To sign a build again with a key that is a file, one command does it:
+
+    python3 ../bootloader/mcuboot/scripts/imgtool.py sign --version 0.0.0+0 --header-size 0x400 --slot-size 786432 --overwrite-only --align 1 --key backup-key.pem build/wallabmc/zephyr/zephyr.bin zephyr.signed.bin
